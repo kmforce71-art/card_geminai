@@ -2055,22 +2055,59 @@
         editorBox.classList.toggle('visible', willOpen);
       });
 
-      document.getElementById('applyCardBtn').addEventListener('click', () => {
+      let lastShortSource = '';
+      let lastShortUrl = '';
+
+      async function shortenUrl(longUrl) {
+        if (longUrl === lastShortSource && lastShortUrl) return lastShortUrl;
+        const endpoints = [
+          `https://is.gd/create.php?format=json&url=${encodeURIComponent(longUrl)}`,
+          `https://v.gd/create.php?format=json&url=${encodeURIComponent(longUrl)}`
+        ];
+        for (const ep of endpoints) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 4500);
+            const res = await fetch(ep, { signal: ctrl.signal });
+            clearTimeout(timer);
+            if (!res.ok) continue;
+            const json = await res.json();
+            if (json && json.shorturl) {
+              lastShortSource = longUrl;
+              lastShortUrl = json.shorturl;
+              return json.shorturl;
+            }
+          } catch (e) {}
+        }
+        return longUrl;
+      }
+
+      document.getElementById('applyCardBtn').addEventListener('click', async () => {
         saveEditorIfOpen();
         editorBox.classList.remove('visible');
         setEnvelopeOpen(true);
-        shareLinkInput.value = buildShareUrl();
+        const longUrl = buildShareUrl();
+        shareLinkInput.value = '짧은 링크 생성 중...';
         shareLinkBox.classList.add('visible');
-        showToast('💌 저장 완료! 이제 "카톡으로 보내기"를 눌러 전송하세요.');
+        const shortUrl = await shortenUrl(longUrl);
+        shareLinkInput.value = shortUrl;
+        showToast('💌 저장 완료! 짧은 링크가 준비되었어요.');
       });
 
       shareBtn.addEventListener('click', async () => {
         saveEditorIfOpen();
-        const shareUrl = buildShareUrl();
+        const prevLabel = shareBtn.textContent;
+        shareBtn.disabled = true;
+        shareBtn.textContent = '⏳ 짧은 링크 만드는 중...';
+        const longUrl = buildShareUrl();
+        const shareUrl = await shortenUrl(longUrl);
+        shareBtn.disabled = false;
+        shareBtn.textContent = prevLabel;
+
         shareLinkInput.value = shareUrl;
         shareLinkBox.classList.add('visible');
 
-        const shareText = `🎄 크리스마스 미션 카드가 도착했어요!\n${displayTo.textContent}\n3가지 미니게임을 모두 풀면 숨겨진 비밀 편지가 열립니다 🔒✨`;
+        const shareText = `🎄 ${displayTo.textContent} 크리스마스 미션 카드가 도착했어요! (3게임 클리어 시 편지 오픈 🔒)`;
         if (navigator.share) {
           try {
             await navigator.share({
@@ -2084,7 +2121,7 @@
           }
         }
         const ok = await copyText(`${shareText}\n${shareUrl}`);
-        showToast(ok ? '💬 카톡 공유 메시지와 링크가 복사됐어요! 카톡에 붙여넣기 하세요.' : '공유 링크 복사에 실패했어요.');
+        showToast(ok ? '💬 짧은 링크가 복사됐어요! 카톡에 붙여넣기 하세요.' : '공유 링크 복사에 실패했어요.');
       });
 
       shareLinkInput.addEventListener('click', async () => {
