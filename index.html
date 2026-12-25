@@ -894,7 +894,10 @@
 
       function stopAllGames() {
         s1Running = false;
+        if (s1Raf) { cancelAnimationFrame(s1Raf); s1Raf = null; }
         s2Running = false;
+        if (s2Raf) { cancelAnimationFrame(s2Raf); s2Raf = null; }
+        s3Active = false;
         clearInterval(s3Timer);
       }
 
@@ -920,4 +923,893 @@
         document.getElementById('goStage3').classList.toggle('done', cleared.s3);
       }
 
-      document.getElementById('startBtn').addEventListener('click', ()
+      let s1Running = false;
+      let s1Raf = null;
+      let s2Running = false;
+      let s2Raf = null;
+      let s3Timer = null;
+      let s3Active = false;
+
+      document.getElementById('startBtn').addEventListener('click', () => showScreen('s1'));
+      document.getElementById('goStage1').addEventListener('click', () => showScreen('s1'));
+      document.getElementById('goStage2').addEventListener('click', () => showScreen('s2'));
+      document.getElementById('goStage3').addEventListener('click', () => showScreen('s3'));
+      document.getElementById('directCardBtn').addEventListener('click', () => showScreen('card'));
+      document.getElementById('topCardBtn').addEventListener('click', () => showScreen('card'));
+
+      document.querySelectorAll('[data-home]').forEach(btn => {
+        btn.addEventListener('click', () => showScreen('home'));
+      });
+
+      document.getElementById('skipStage1').addEventListener('click', () => {
+        cleared.s1 = true;
+        playTone(659.25, 0.18, 0.06, 'triangle');
+        showToast('1단계 클리어! 2단계 갤러그로 이동합니다.');
+        showScreen('s2');
+      });
+
+      document.getElementById('skipStage2').addEventListener('click', () => {
+        cleared.s2 = true;
+        playTone(783.99, 0.18, 0.06, 'triangle');
+        showToast('2단계 클리어! 3단계 애니팡으로 이동합니다.');
+        showScreen('s3');
+      });
+
+      document.getElementById('skipStage3').addEventListener('click', () => {
+        cleared.s3 = true;
+        playTone(1046.5, 0.25, 0.07, 'triangle');
+        showToast('모든 미션 완료! 비밀 편지를 열어보세요 🎁');
+        showScreen('card');
+      });
+
+      /* 4. Stage 1: 크리스마스 벽돌깨기 */
+      const bCanvas = document.getElementById('breakoutCanvas');
+      const bctx = bCanvas.getContext('2d');
+      const s1Info = document.getElementById('s1Info');
+      const s1LivesEl = document.getElementById('s1Lives');
+
+      let bPaddle = { x: 138, y: 424, w: 104, h: 14 };
+      let bBall = { x: 190, y: 390, vx: 3.1, vy: -3.6, r: 8 };
+      let bBricks = [];
+      let bLives = 4;
+      let bParticles = [];
+
+      function initStage1() {
+        bLives = 4;
+        bPaddle = { x: (bCanvas.width - 104) / 2, y: 424, w: 104, h: 14 };
+        resetBall();
+        bParticles = [];
+        bBricks = [];
+        const rows = 3;
+        const cols = 7;
+        const pad = 7;
+        const offsetX = 16;
+        const offsetY = 44;
+        const brickW = (bCanvas.width - offsetX * 2 - pad * (cols - 1)) / cols;
+        const brickH = 26;
+        const rowColors = ['#ef4444', '#22c55e', '#eab308'];
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            bBricks.push({
+              x: offsetX + c * (brickW + pad),
+              y: offsetY + r * (brickH + pad),
+              w: brickW,
+              h: brickH,
+              color: rowColors[r % rowColors.length],
+              alive: true
+            });
+          }
+        }
+        updateStage1HUD();
+      }
+
+      function resetBall() {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        bBall = { x: bPaddle.x + bPaddle.w / 2, y: bPaddle.y - 12, vx: 2.8 * dir, vy: -3.7, r: 8 };
+      }
+
+      function updateStage1HUD() {
+        const remain = bBricks.filter(b => b.alive).length;
+        s1Info.textContent = `남은 벽돌: ${remain}`;
+        s1LivesEl.textContent = '❤️'.repeat(Math.max(0, bLives)) || '💔';
+      }
+
+      function moveBreakoutPaddle(clientX) {
+        const rect = bCanvas.getBoundingClientRect();
+        const scaleX = bCanvas.width / rect.width;
+        const x = (clientX - rect.left) * scaleX;
+        bPaddle.x = Math.max(6, Math.min(bCanvas.width - bPaddle.w - 6, x - bPaddle.w / 2));
+      }
+
+      let bDragging = false;
+      bCanvas.addEventListener('pointerdown', (e) => {
+        bDragging = true;
+        moveBreakoutPaddle(e.clientX);
+      });
+      bCanvas.addEventListener('pointermove', (e) => {
+        if (bDragging || e.pointerType === 'mouse') moveBreakoutPaddle(e.clientX);
+      });
+      window.addEventListener('pointerup', () => { bDragging = false; });
+
+      function startStage1() {
+        if (s1Raf) cancelAnimationFrame(s1Raf);
+        initStage1();
+        s1Running = true;
+        loopStage1();
+      }
+
+      function loopStage1() {
+        if (!s1Running) return;
+
+        bBall.x += bBall.vx;
+        bBall.y += bBall.vy;
+
+        if (bBall.x - bBall.r < 0) { bBall.x = bBall.r; bBall.vx *= -1; }
+        if (bBall.x + bBall.r > bCanvas.width) { bBall.x = bCanvas.width - bBall.r; bBall.vx *= -1; }
+        if (bBall.y - bBall.r < 0) { bBall.y = bBall.r; bBall.vy *= -1; }
+
+        // 패들 충돌
+        if (
+          bBall.vy > 0 &&
+          bBall.y + bBall.r >= bPaddle.y &&
+          bBall.y - bBall.r <= bPaddle.y + bPaddle.h &&
+          bBall.x >= bPaddle.x - 4 &&
+          bBall.x <= bPaddle.x + bPaddle.w + 4
+        ) {
+          const hit = (bBall.x - (bPaddle.x + bPaddle.w / 2)) / (bPaddle.w / 2);
+          bBall.vx = hit * 4.4;
+          bBall.vy = -Math.max(3.6, Math.abs(bBall.vy));
+          bBall.y = bPaddle.y - bBall.r - 1;
+          playTone(440, 0.08, 0.035, 'sine');
+        }
+
+        // 벽돌 충돌
+        for (const br of bBricks) {
+          if (!br.alive) continue;
+          if (
+            bBall.x + bBall.r > br.x &&
+            bBall.x - bBall.r < br.x + br.w &&
+            bBall.y + bBall.r > br.y &&
+            bBall.y - bBall.r < br.y + br.h
+          ) {
+            br.alive = false;
+            const overlapX = Math.min(bBall.x + bBall.r - br.x, br.x + br.w - (bBall.x - bBall.r));
+            const overlapY = Math.min(bBall.y + bBall.r - br.y, br.y + br.h - (bBall.y - bBall.r));
+            if (overlapX < overlapY) bBall.vx *= -1;
+            else bBall.vy *= -1;
+
+            playTone(587.33 + Math.random() * 140, 0.09, 0.04, 'triangle');
+            for (let i = 0; i < 7; i++) {
+              bParticles.push({
+                x: br.x + br.w / 2,
+                y: br.y + br.h / 2,
+                vx: (Math.random() - 0.5) * 4,
+                vy: (Math.random() - 0.5) * 4,
+                life: 20,
+                color: br.color
+              });
+            }
+            updateStage1HUD();
+            break;
+          }
+        }
+
+        // 바닥 낙하
+        if (bBall.y - bBall.r > bCanvas.height) {
+          bLives--;
+          updateStage1HUD();
+          playTone(196, 0.2, 0.05, 'sawtooth');
+          if (bLives <= 0) {
+            showToast('아쉬워요! 벽돌깨기를 다시 시작합니다.');
+            initStage1();
+          } else {
+            resetBall();
+          }
+        }
+
+        // 클리어 체크
+        if (bBricks.every(b => !b.alive)) {
+          s1Running = false;
+          cleared.s1 = true;
+          updateProgress();
+          playTone(783.99, 0.25, 0.06, 'triangle');
+          showToast('🎉 1단계 벽돌깨기 클리어! 2단계로 이동합니다.');
+          setTimeout(() => {
+            if (screens.s1.classList.contains('active')) showScreen('s2');
+          }, 900);
+        }
+
+        // 그리기
+        bctx.clearRect(0, 0, bCanvas.width, bCanvas.height);
+        const grad = bctx.createLinearGradient(0, 0, 0, bCanvas.height);
+        grad.addColorStop(0, '#0a1428');
+        grad.addColorStop(1, '#122244');
+        bctx.fillStyle = grad;
+        bctx.fillRect(0, 0, bCanvas.width, bCanvas.height);
+
+        for (const br of bBricks) {
+          if (!br.alive) continue;
+          bctx.fillStyle = br.color;
+          bctx.beginPath();
+          bctx.roundRect(br.x, br.y, br.w, br.h, 6);
+          bctx.fill();
+          bctx.fillStyle = 'rgba(255,255,255,0.22)';
+          bctx.fillRect(br.x + 4, br.y + 3, br.w - 8, 4);
+        }
+
+        for (let i = bParticles.length - 1; i >= 0; i--) {
+          const p = bParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life--;
+          bctx.globalAlpha = Math.max(0, p.life / 20);
+          bctx.fillStyle = p.color;
+          bctx.fillRect(p.x, p.y, 4, 4);
+          if (p.life <= 0) bParticles.splice(i, 1);
+        }
+        bctx.globalAlpha = 1;
+
+        const pGrad = bctx.createLinearGradient(bPaddle.x, bPaddle.y, bPaddle.x + bPaddle.w, bPaddle.y);
+        pGrad.addColorStop(0, '#f5d896');
+        pGrad.addColorStop(1, '#d4a03a');
+        bctx.fillStyle = pGrad;
+        bctx.beginPath();
+        bctx.roundRect(bPaddle.x, bPaddle.y, bPaddle.w, bPaddle.h, 7);
+        bctx.fill();
+
+        bctx.beginPath();
+        bctx.arc(bBall.x, bBall.y, bBall.r, 0, Math.PI * 2);
+        bctx.fillStyle = '#fffbeb';
+        bctx.fill();
+        bctx.strokeStyle = '#f0cf85';
+        bctx.lineWidth = 2;
+        bctx.stroke();
+
+        if (s1Running) s1Raf = requestAnimationFrame(loopStage1);
+      }
+
+      /* 5. Stage 2: 크리스마스 갤러그 */
+      const gCanvas = document.getElementById('galagaCanvas');
+      const gctx = gCanvas.getContext('2d');
+      const s2Info = document.getElementById('s2Info');
+      const s2LivesEl = document.getElementById('s2Lives');
+
+      let gPlayer = { x: 190, y: 418, r: 18, invuln: 0 };
+      let gBullets = [];
+      let gEnemyBullets = [];
+      let gEnemies = [];
+      let gWave = 1;
+      let gScore = 0;
+      let gLives = 4;
+      let gTick = 0;
+      let gDir = 1;
+      const gEnemyIcons = ['⛄', '❄️', '🔔', '⭐'];
+
+      function spawnWave(wave) {
+        gEnemies = [];
+        const rows = 2;
+        const cols = 5;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            gEnemies.push({
+              x: 62 + c * 64,
+              y: 56 + r * 54,
+              r: 17,
+              icon: gEnemyIcons[(wave - 1 + r) % gEnemyIcons.length],
+              alive: true
+            });
+          }
+        }
+        gDir = wave % 2 === 0 ? -1 : 1;
+      }
+
+      function initStage2() {
+        gPlayer = { x: gCanvas.width / 2, y: 418, r: 18, invuln: 0 };
+        gBullets = [];
+        gEnemyBullets = [];
+        gWave = 1;
+        gScore = 0;
+        gLives = 4;
+        gTick = 0;
+        spawnWave(gWave);
+        updateStage2HUD();
+      }
+
+      function updateStage2HUD() {
+        s2Info.textContent = `점수: ${gScore} / 4000 (W${gWave}/4)`;
+        s2LivesEl.textContent = '❤️'.repeat(Math.max(0, gLives)) || '💔';
+      }
+
+      function moveGalagaPlayer(clientX) {
+        const rect = gCanvas.getBoundingClientRect();
+        const scaleX = gCanvas.width / rect.width;
+        const x = (clientX - rect.left) * scaleX;
+        gPlayer.x = Math.max(22, Math.min(gCanvas.width - 22, x));
+      }
+
+      let gDragging = false;
+      gCanvas.addEventListener('pointerdown', (e) => {
+        gDragging = true;
+        moveGalagaPlayer(e.clientX);
+      });
+      gCanvas.addEventListener('pointermove', (e) => {
+        if (gDragging || e.pointerType === 'mouse') moveGalagaPlayer(e.clientX);
+      });
+      window.addEventListener('pointerup', () => { gDragging = false; });
+
+      function startStage2() {
+        if (s2Raf) cancelAnimationFrame(s2Raf);
+        initStage2();
+        s2Running = true;
+        loopStage2();
+      }
+
+      function loopStage2() {
+        if (!s2Running) return;
+        gTick++;
+        if (gPlayer.invuln > 0) gPlayer.invuln--;
+
+        // 자동 발사
+        if (gTick % 14 === 0) {
+          gBullets.push({ x: gPlayer.x, y: gPlayer.y - 20, vy: -7.5 });
+        }
+
+        // 총알 이동
+        for (let i = gBullets.length - 1; i >= 0; i--) {
+          gBullets[i].y += gBullets[i].vy;
+          if (gBullets[i].y < -10) gBullets.splice(i, 1);
+        }
+
+        // 적 편대 이동
+        let hitEdge = false;
+        const speed = 1.15 + gWave * 0.22;
+        for (const e of gEnemies) {
+          if (!e.alive) continue;
+          e.x += gDir * speed;
+          if (e.x < 26 || e.x > gCanvas.width - 26) hitEdge = true;
+        }
+        if (hitEdge) {
+          gDir *= -1;
+          for (const e of gEnemies) {
+            if (e.alive) e.y += 12;
+          }
+        }
+
+        // 적 탄환 발사
+        const aliveEnemies = gEnemies.filter(e => e.alive);
+        if (aliveEnemies.length > 0 && gTick % Math.max(26, 46 - gWave * 5) === 0) {
+          const shooter = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
+          gEnemyBullets.push({ x: shooter.x, y: shooter.y + 14, vy: 3.1 + gWave * 0.35 });
+        }
+
+        for (let i = gEnemyBullets.length - 1; i >= 0; i--) {
+          const eb = gEnemyBullets[i];
+          eb.y += eb.vy;
+          if (eb.y > gCanvas.height + 10) {
+            gEnemyBullets.splice(i, 1);
+            continue;
+          }
+          if (gPlayer.invuln === 0 && Math.hypot(eb.x - gPlayer.x, eb.y - gPlayer.y) < gPlayer.r + 5) {
+            gEnemyBullets.splice(i, 1);
+            gLives--;
+            gPlayer.invuln = 60;
+            playTone(180, 0.2, 0.05, 'sawtooth');
+            updateStage2HUD();
+            if (gLives <= 0) {
+              showToast('아쉬워요! 갤러그를 다시 시작합니다.');
+              initStage2();
+              break;
+            }
+          }
+        }
+
+        // 적 충돌 체크
+        for (let i = gBullets.length - 1; i >= 0; i--) {
+          const b = gBullets[i];
+          for (const e of gEnemies) {
+            if (!e.alive) continue;
+            if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 6) {
+              e.alive = false;
+              gBullets.splice(i, 1);
+              gScore += 100;
+              playTone(523.25 + gWave * 60, 0.08, 0.035, 'triangle');
+              updateStage2HUD();
+              break;
+            }
+          }
+        }
+
+        // 적이 하단에 도달했을 때
+        if (gEnemies.some(e => e.alive && e.y > gPlayer.y - 24)) {
+          gLives--;
+          playTone(180, 0.2, 0.05, 'sawtooth');
+          updateStage2HUD();
+          if (gLives <= 0) {
+            showToast('적 편대가 돌파했어요! 다시 도전해 보세요.');
+            initStage2();
+          } else {
+            spawnWave(gWave);
+          }
+        }
+
+        // 웨이브 및 스테이지 클리어
+        if (gEnemies.every(e => !e.alive)) {
+          if (gWave < 4) {
+            gWave++;
+            gEnemyBullets = [];
+            spawnWave(gWave);
+            updateStage2HUD();
+            showToast(`🚀 웨이브 ${gWave} / 4 시작!`);
+          } else {
+            s2Running = false;
+            cleared.s2 = true;
+            updateProgress();
+            playTone(880, 0.25, 0.06, 'triangle');
+            showToast('🎉 2단계 갤러그 클리어! 3단계로 이동합니다.');
+            setTimeout(() => {
+              if (screens.s2.classList.contains('active')) showScreen('s3');
+            }, 900);
+          }
+        }
+
+        // 그리기
+        gctx.clearRect(0, 0, gCanvas.width, gCanvas.height);
+        gctx.fillStyle = '#070f21';
+        gctx.fillRect(0, 0, gCanvas.width, gCanvas.height);
+
+        // 별 배경
+        gctx.fillStyle = 'rgba(240, 207, 133, 0.35)';
+        for (let i = 0; i < 24; i++) {
+          const sx = (i * 73) % gCanvas.width;
+          const sy = ((i * 59) + gTick * 1.4) % gCanvas.height;
+          gctx.fillRect(sx, sy, 2, 2);
+        }
+
+        // 적 그리기
+        gctx.font = '26px sans-serif';
+        gctx.textAlign = 'center';
+        gctx.textBaseline = 'middle';
+        for (const e of gEnemies) {
+          if (e.alive) gctx.fillText(e.icon, e.x, e.y);
+        }
+
+        // 아군 총알
+        gctx.fillStyle = '#f5d896';
+        for (const b of gBullets) {
+          gctx.beginPath();
+          gctx.roundRect(b.x - 2.5, b.y - 8, 5, 14, 3);
+          gctx.fill();
+        }
+
+        // 적 탄환
+        gctx.fillStyle = '#f87171';
+        for (const eb of gEnemyBullets) {
+          gctx.beginPath();
+          gctx.arc(eb.x, eb.y, 5, 0, Math.PI * 2);
+          gctx.fill();
+        }
+
+        // 플레이어
+        if (gPlayer.invuln % 8 < 4) {
+          gctx.font = '30px sans-serif';
+          gctx.fillText('🚀', gPlayer.x, gPlayer.y);
+        }
+
+        if (s2Running) s2Raf = requestAnimationFrame(loopStage2);
+      }
+
+      /* 6. Stage 3: 크리스마스 애니팡 (6x6, 3매치 + 2x2 사각 보너스) */
+      const anipangGrid = document.getElementById('anipangGrid');
+      const s3ScoreEl = document.getElementById('s3Score');
+      const s3TimeEl = document.getElementById('s3Time');
+      const GRID_SIZE = 6;
+      const TARGET_SCORE = 3200;
+      const ICONS = ['🎄', '🎁', '🎅', '⛄', '⭐'];
+
+      let board = [];
+      let s3Score = 0;
+      let s3Left = 65;
+      let selectedCell = null;
+      let s3Busy = false;
+      let dragStartCell = null;
+      let dragStartPos = null;
+
+      function randIcon() {
+        return ICONS[Math.floor(Math.random() * ICONS.length)];
+      }
+
+      function findMatches(grid) {
+        const matched = new Set();
+        let squareBonus = 0;
+
+        // 가로 3+
+        for (let r = 0; r < GRID_SIZE; r++) {
+          let run = 1;
+          for (let c = 1; c <= GRID_SIZE; c++) {
+            if (c < GRID_SIZE && grid[r][c] && grid[r][c] === grid[r][c - 1]) {
+              run++;
+            } else {
+              if (run >= 3) {
+                for (let k = c - run; k < c; k++) matched.add(`${r},${k}`);
+              }
+              run = 1;
+            }
+          }
+        }
+
+        // 세로 3+
+        for (let c = 0; c < GRID_SIZE; c++) {
+          let run = 1;
+          for (let r = 1; r <= GRID_SIZE; r++) {
+            if (r < GRID_SIZE && grid[r][c] && grid[r][c] === grid[r - 1][c]) {
+              run++;
+            } else {
+              if (run >= 3) {
+                for (let k = r - run; k < r; k++) matched.add(`${k},${c}`);
+              }
+              run = 1;
+            }
+          }
+        }
+
+        // 2x2 사각 보너스
+        for (let r = 0; r < GRID_SIZE - 1; r++) {
+          for (let c = 0; c < GRID_SIZE - 1; c++) {
+            const v = grid[r][c];
+            if (v && v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) {
+              matched.add(`${r},${c}`);
+              matched.add(`${r},${c + 1}`);
+              matched.add(`${r + 1},${c}`);
+              matched.add(`${r + 1},${c + 1}`);
+              squareBonus++;
+            }
+          }
+        }
+
+        return { matched, squareBonus };
+      }
+
+      function initBoard() {
+        board = Array.from({ length: GRID_SIZE }, () =>
+          Array.from({ length: GRID_SIZE }, () => randIcon())
+        );
+        let guard = 0;
+        while (findMatches(board).matched.size > 0 && guard < 40) {
+          for (const key of findMatches(board).matched) {
+            const [r, c] = key.split(',').map(Number);
+            board[r][c] = randIcon();
+          }
+          guard++;
+        }
+      }
+
+      function renderBoard(popSet = null) {
+        anipangGrid.innerHTML = '';
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'tile';
+            cell.textContent = board[r][c];
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+              cell.classList.add('selected');
+            }
+            if (popSet && popSet.has(`${r},${c}`)) {
+              cell.classList.add('pop');
+            }
+            anipangGrid.appendChild(cell);
+          }
+        }
+      }
+
+      function updateStage3HUD() {
+        s3ScoreEl.textContent = `${s3Score} / ${TARGET_SCORE}`;
+        s3TimeEl.textContent = `⏱️ ${s3Left}s`;
+      }
+
+      async function resolveMatches(combo = 1) {
+        const { matched, squareBonus } = findMatches(board);
+        if (matched.size === 0) {
+          s3Busy = false;
+          renderBoard();
+          return;
+        }
+
+        const gained = matched.size * 80 * combo + squareBonus * 220;
+        s3Score += gained;
+        updateStage3HUD();
+        playTone(480 + combo * 90, 0.1, 0.045, 'triangle');
+        renderBoard(matched);
+
+        await new Promise(res => setTimeout(res, 190));
+        if (!s3Active) return;
+
+        for (const key of matched) {
+          const [r, c] = key.split(',').map(Number);
+          board[r][c] = null;
+        }
+
+        // 중력 낙하 및 새 타일 채우기
+        for (let c = 0; c < GRID_SIZE; c++) {
+          let writeR = GRID_SIZE - 1;
+          for (let r = GRID_SIZE - 1; r >= 0; r--) {
+            if (board[r][c] !== null) {
+              board[writeR][c] = board[r][c];
+              if (writeR !== r) board[r][c] = null;
+              writeR--;
+            }
+          }
+          for (let r = writeR; r >= 0; r--) {
+            board[r][c] = randIcon();
+          }
+        }
+
+        renderBoard();
+
+        if (s3Score >= TARGET_SCORE) {
+          s3Active = false;
+          s3Busy = false;
+          clearInterval(s3Timer);
+          cleared.s3 = true;
+          updateProgress();
+          playTone(1046.5, 0.3, 0.07, 'triangle');
+          showToast('🎉 3단계 애니팡 클리어! 비밀 편지가 열립니다!');
+          setTimeout(() => {
+            if (screens.s3.classList.contains('active')) showScreen('card');
+          }, 900);
+          return;
+        }
+
+        await new Promise(res => setTimeout(res, 150));
+        if (!s3Active) return;
+        resolveMatches(combo + 1);
+      }
+
+      async function trySwap(r1, c1, r2, c2) {
+        if (s3Busy || !s3Active) return;
+        if (r2 < 0 || r2 >= GRID_SIZE || c2 < 0 || c2 >= GRID_SIZE) return;
+        if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+
+        s3Busy = true;
+        selectedCell = null;
+        const tmp = board[r1][c1];
+        board[r1][c1] = board[r2][c2];
+        board[r2][c2] = tmp;
+        renderBoard();
+
+        if (findMatches(board).matched.size === 0) {
+          await new Promise(res => setTimeout(res, 150));
+          board[r2][c2] = board[r1][c1];
+          board[r1][c1] = tmp;
+          renderBoard();
+          s3Busy = false;
+        } else {
+          resolveMatches(1);
+        }
+      }
+
+      anipangGrid.addEventListener('pointerdown', (e) => {
+        const tile = e.target.closest('.tile');
+        if (!tile || s3Busy || !s3Active) return;
+        const r = Number(tile.dataset.r);
+        const c = Number(tile.dataset.c);
+        dragStartCell = { r, c };
+        dragStartPos = { x: e.clientX, y: e.clientY };
+      });
+
+      anipangGrid.addEventListener('pointerup', (e) => {
+        if (!dragStartCell || !dragStartPos || s3Busy || !s3Active) {
+          dragStartCell = null;
+          return;
+        }
+        const dx = e.clientX - dragStartPos.x;
+        const dy = e.clientY - dragStartPos.y;
+        const { r, c } = dragStartCell;
+        dragStartCell = null;
+        dragStartPos = null;
+
+        if (Math.max(Math.abs(dx), Math.abs(dy)) > 18) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            trySwap(r, c, r, c + (dx > 0 ? 1 : -1));
+          } else {
+            trySwap(r, c, r + (dy > 0 ? 1 : -1), c);
+          }
+          return;
+        }
+
+        if (!selectedCell) {
+          selectedCell = { r, c };
+          renderBoard();
+        } else if (selectedCell.r === r && selectedCell.c === c) {
+          selectedCell = null;
+          renderBoard();
+        } else if (Math.abs(selectedCell.r - r) + Math.abs(selectedCell.c - c) === 1) {
+          trySwap(selectedCell.r, selectedCell.c, r, c);
+        } else {
+          selectedCell = { r, c };
+          renderBoard();
+        }
+      });
+
+      function startStage3() {
+        clearInterval(s3Timer);
+        s3Score = 0;
+        s3Left = 65;
+        selectedCell = null;
+        s3Busy = false;
+        s3Active = true;
+        initBoard();
+        renderBoard();
+        updateStage3HUD();
+
+        s3Timer = setInterval(() => {
+          if (!s3Active) return;
+          s3Left--;
+          updateStage3HUD();
+          if (s3Left <= 0) {
+            clearInterval(s3Timer);
+            s3Active = false;
+            showToast('시간 종료! 애니팡을 다시 시작합니다.');
+            setTimeout(() => {
+              if (screens.s3.classList.contains('active')) startStage3();
+            }, 900);
+          }
+        }, 1000);
+      }
+
+      /* 7. 카드 봉투, 편집, 저장 및 공유 */
+      const envelopeBox = document.getElementById('envelopeBox');
+      const letterCard = document.getElementById('letterCard');
+      const toggleEnvelopeBtn = document.getElementById('toggleEnvelopeBtn');
+      const toggleEditBtn = document.getElementById('toggleEditBtn');
+      const editorBox = document.getElementById('editorBox');
+      const displayTo = document.getElementById('displayTo');
+      const displayMsg = document.getElementById('displayMsg');
+      const displayFrom = document.getElementById('displayFrom');
+      const inputTo = document.getElementById('inputTo');
+      const inputMsg = document.getElementById('inputMsg');
+      const inputFrom = document.getElementById('inputFrom');
+      const STORAGE_KEY = 'xmas_card_data_v1';
+
+      let isEnvelopeOpen = false;
+
+      function setEnvelopeOpen(open) {
+        isEnvelopeOpen = open;
+        envelopeBox.classList.toggle('open', open);
+        letterCard.classList.toggle('visible', open);
+        toggleEnvelopeBtn.textContent = open ? '📪 봉투 닫기' : '📩 봉투 열기';
+      }
+
+      function loadCardData() {
+        const params = new URLSearchParams(window.location.search);
+        let data = null;
+
+        if (params.has('to') || params.has('msg') || params.has('from')) {
+          data = {
+            to: params.get('to') || displayTo.textContent,
+            msg: params.get('msg') || displayMsg.textContent,
+            from: params.get('from') || displayFrom.textContent
+          };
+        } else {
+          try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) data = JSON.parse(saved);
+          } catch (e) {}
+        }
+
+        if (data) {
+          if (data.to) displayTo.textContent = data.to;
+          if (data.msg) displayMsg.textContent = data.msg;
+          if (data.from) displayFrom.textContent = data.from;
+        }
+      }
+
+      function buildShareUrl() {
+        const url = new URL(window.location.href);
+        url.searchParams.set('to', displayTo.textContent);
+        url.searchParams.set('msg', displayMsg.textContent);
+        url.searchParams.set('from', displayFrom.textContent);
+        return url.toString();
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (e) {}
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      envelopeBox.addEventListener('click', () => {
+        setEnvelopeOpen(!isEnvelopeOpen);
+        playTone(isEnvelopeOpen ? 659.25 : 440, 0.14, 0.045, 'sine');
+      });
+
+      toggleEnvelopeBtn.addEventListener('click', () => {
+        setEnvelopeOpen(!isEnvelopeOpen);
+        playTone(isEnvelopeOpen ? 659.25 : 440, 0.14, 0.045, 'sine');
+      });
+
+      toggleEditBtn.addEventListener('click', () => {
+        const willOpen = !editorBox.classList.contains('visible');
+        if (willOpen) {
+          inputTo.value = displayTo.textContent;
+          inputMsg.value = displayMsg.textContent;
+          inputFrom.value = displayFrom.textContent;
+        }
+        editorBox.classList.toggle('visible', willOpen);
+      });
+
+      document.getElementById('applyCardBtn').addEventListener('click', () => {
+        const toVal = inputTo.value.trim() || 'To. 소중한 당신에게';
+        const msgVal = inputMsg.value.trim() || '따뜻하고 행복한 크리스마스 보내세요! 🎄✨';
+        const fromVal = inputFrom.value.trim() || 'From. 개토맘';
+
+        displayTo.textContent = toVal;
+        displayMsg.textContent = msgVal;
+        displayFrom.textContent = fromVal;
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ to: toVal, msg: msgVal, from: fromVal }));
+        } catch (e) {}
+
+        editorBox.classList.remove('visible');
+        setEnvelopeOpen(true);
+        showToast('💌 카드 내용이 저장되었어요!');
+      });
+
+      document.getElementById('shareBtn').addEventListener('click', async () => {
+        const shareUrl = buildShareUrl();
+        const shareText = `🎄 크리스마스 게임 카드가 도착했어요!\n${displayTo.textContent}\n세 가지 게임을 통과하고 비밀편지를 열어보세요!`;
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: '🎄 크리스마스 미션 카드',
+              text: shareText,
+              url: shareUrl
+            });
+            return;
+          } catch (e) {}
+        }
+        const ok = await copyText(`${shareText}\n${shareUrl}`);
+        showToast(ok ? '🔗 공유 링크가 복사되었어요! 카톡에 붙여넣기 하세요.' : '공유 링크 복사에 실패했어요.');
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', async () => {
+        const fullText = `${displayTo.textContent}\n\n${displayMsg.textContent}\n\n${displayFrom.textContent}`;
+        const ok = await copyText(fullText);
+        showToast(ok ? '📋 편지 메시지가 복사되었어요!' : '복사에 실패했어요.');
+      });
+
+      // 키보드 지원 (PC 테스트용)
+      window.addEventListener('keydown', (e) => {
+        if (s1Running) {
+          if (e.key === 'ArrowLeft') bPaddle.x = Math.max(6, bPaddle.x - 24);
+          if (e.key === 'ArrowRight') bPaddle.x = Math.min(bCanvas.width - bPaddle.w - 6, bPaddle.x + 24);
+        }
+        if (s2Running) {
+          if (e.key === 'ArrowLeft') gPlayer.x = Math.max(22, gPlayer.x - 20);
+          if (e.key === 'ArrowRight') gPlayer.x = Math.min(gCanvas.width - 22, gPlayer.x + 20);
+        }
+      });
+
+      loadCardData();
+      updateProgress();
+    })();
+  </script>
+</body>
+</html>
