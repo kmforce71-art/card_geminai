@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>크리스마스 미션 카드</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="🎄 크리스마스 게임 카드가 도착했어요!" />
+  <meta property="og:description" content="세 가지 게임을 통과하고 따뜻한 비밀편지를 열어 보세요!" />
+  <meta property="og:image" content="./thumbnail.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0b1120;
+      --bg-mid: #111c36;
+      --card-bg: rgba(20, 30, 56, 0.82);
+      --card-border: rgba(235, 200, 118, 0.35);
+      --gold: #f0cf85;
+      --gold-strong: #e3b454;
+      --gold-soft: rgba(240, 207, 133, 0.16);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-green: #22c55e;
+      --accent-red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      background:
+        radial-gradient(circle at 20% 15%, rgba(56, 90, 160, 0.35), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(227, 180, 84, 0.16), transparent 42%),
+        linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-mid) 55%, #090e1a 100%);
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      padding: 14px 12px 32px;
+    }
+
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 상단 바 */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--card-border);
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.75);
+      color: var(--gold);
+      font-size: 17px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.93); }
+
+    .hero {
+      text-align: center;
+      padding: 6px 8px 2px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 32px;
+      line-height: 1.15;
+      color: var(--gold);
+      text-shadow: 0 2px 18px rgba(240, 207, 133, 0.35);
+    }
+
+    .hero p {
+      margin: 10px 0 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text-sub);
+    }
+
+    /* 음악 바 */
+    .music-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12.5px;
+      color: var(--text-sub);
+    }
+
+    .music-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .music-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: rgba(240, 207, 133, 0.12);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 진행 현황 카드 */
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
+    }
+
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border: 1px solid rgba(240, 207, 133, 0.25);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d6a442, #f7e1a0);
+      transition: width 0.4s ease;
+    }
+
+    /* 스테이지 리스트 */
+    .stage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stage-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(21, 33, 62, 0.85);
+      border: 1px solid rgba(240, 207, 133, 0.28);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .stage-card:active { transform: scale(0.985); }
+    .stage-card.done { border-color: rgba(34, 197, 94, 0.65); }
+
+    .stage-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .stage-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .stage-info h3 {
+      margin: 0 0 3px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .stage-info p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.4;
+    }
+
+    .stage-arrow {
+      color: var(--gold);
+      font-size: 18px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* 버튼 */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f5d896, #d4a03a);
+      color: #161822;
+      box-shadow: 0 6px 18px rgba(212, 160, 58, 0.35);
+    }
+
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--gold);
+      border: 1px solid var(--card-border);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* 화면 전환 */
+    .screen { display: none; flex-direction: column; gap: 12px; }
+    .screen.active { display: flex; }
+
+    /* 게임 HUD & 캔버스 */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--card-border);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1.5px solid var(--card-border);
+      background: #081022;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas.game-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+
+    .hint-pill {
+      text-align: center;
+      font-size: 12px;
+      color: var(--gold);
+      background: var(--gold-soft);
+      border: 1px solid rgba(240, 207, 133, 0.25);
+      border-radius: 999px;
+      padding: 6px 12px;
+    }
+
+    /* 애니팡 보드 */
+    .anipang-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(8, 16, 34, 0.92);
+      border: 1.5px solid var(--card-border);
+      touch-action: none;
+    }
+
+    .tile {
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .tile.selected {
+      transform: scale(1.08);
+      border-color: var(--gold);
+      background: rgba(240, 207, 133, 0.25);
+    }
+
+    .tile.pop {
+      transform: scale(0.2);
+      opacity: 0;
+    }
+
+    /* 3D 봉투 & 숨겨진 편지 */
+    .envelope-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 0;
+    }
+
+    .envelope-box {
+      position: relative;
+      width: 280px;
+      height: 180px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #1b2a4e, #121c36);
+      border: 2px solid var(--gold);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.25s ease;
+    }
+
+    .envelope-box:active { transform: scale(0.97); }
+
+    .envelope-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 98px;
+      background: linear-gradient(180deg, #253864, #172546);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      border-bottom: 1px solid rgba(240, 207, 133, 0.45);
+      transform-origin: top center;
+      transition: transform 0.6s ease;
+      z-index: 2;
+    }
+
+    .envelope-seal {
+      position: relative;
+      z-index: 3;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #f9e3ad, #c9922b);
+      color: #1c1917;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      margin-top: 24px;
+    }
+
+    .envelope-hint {
+      position: absolute;
+      bottom: 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--gold);
+      z-index: 3;
+    }
+
+    .envelope-box.open .envelope-flap {
+      transform: rotateX(180deg);
+    }
+
+    /* 열리기 전에는 편지를 완전히 숨김 */
+    .letter-card {
+      display: none;
+      opacity: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #fffdf7, #f8f1df);
+      color: #1e293b;
+      border: 2px solid #d4a03a;
+      border-radius: 18px;
+      padding: 22px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.4s ease;
+      user-select: text;
+    }
+
+    .letter-card.visible {
+      display: block;
+      opacity: 1;
+    }
+
+    .letter-to {
+      font-size: 16px;
+      font-weight: 700;
+      color: #7c2d12;
+      margin-bottom: 12px;
+    }
+
+    .letter-body {
+      font-size: 15px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      margin-bottom: 16px;
+      color: #1e293b;
+    }
+
+    .letter-from {
+      text-align: right;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #92400e;
+    }
+
+    /* 편집 폼 */
+    .editor-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .editor-box.visible { display: flex; }
+
+    .editor-box label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--gold);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .editor-box input,
+    .editor-box textarea {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-main);
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      user-select: text;
+    }
+
+    .editor-box textarea { min-height: 92px; resize: vertical; }
+
+    /* 토스트 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 999;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas"></canvas>
+
+  <main class="app">
+    <div class="topbar">
+      <div class="pill-badge">만든이 개토맘</div>
+      <div class="top-actions">
+        <button class="icon-btn" id="topMuteBtn" title="캐롤 켜기/끄기">🔇</button>
+        <button class="icon-btn" id="topCardBtn" title="카드 바로 열기">✉️</button>
+      </div>
+    </div>
+
+    <header class="hero">
+      <h1>Merry Christmas<br>&amp; Happy New Year</h1>
+      <p>3가지 미니게임을 클리어하고 숨겨진 크리스마스 비밀 편지를 열어보세요!</p>
+    </header>
+
+    <div class="music-bar">
+      <div class="music-title" id="trackTitle">🎵 차분한 오르골 캐롤 대기 중 (터치 시 재생)</div>
+      <div class="music-controls">
+        <button class="mini-btn" id="musicToggleBtn">재생</button>
+        <button class="mini-btn" id="musicNextBtn">다음 곡</button>
+      </div>
+    </div>
+
+    <!-- 메인 화면 -->
+    <section id="homeScreen" class="screen active">
+      <div class="panel">
+        <div class="progress-head">
+          <span>🏆 아케이드 클리어 현황</span>
+          <span id="progressText">0 / 3 완료</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="stage-list">
+        <button class="stage-card" id="goStage1">
+          <div class="stage-icon">🧱</div>
+          <div class="stage-info">
+            <h3>1. 크리스마스 벽돌깨기</h3>
+            <p>3줄(21개) 벽돌을 깨보세요! (넓은 패들 · ❤️4)</p>
+          </div>
+          <div class="stage-arrow" id="badge1">▶</div>
+        </button>
+
+        <button class="stage-card" id="goStage2">
+          <div class="stage-icon">🚀</div>
+          <div class="stage-info">
+            <h3>2. 크리스마스 갤러그</h3>
+            <p>4웨이브 총 40기(4,000점) 클리어! (자동 발사 · ❤️4)</p>
+          </div>
+          <div class="stage-arrow" id="badge2">▶</div>
+        </button>
+
+        <button class="stage-card" id="goStage3">
+          <div class="stage-icon">🎄</div>
+          <div class="stage-info">
+            <h3>3. 크리스마스 애니팡</h3>
+            <p>65초 안에 3,200점! 3매치 + 2×2 사각 보너스</p>
+          </div>
+          <div class="stage-arrow" id="badge3">▶</div>
+        </button>
+      </div>
+
+      <button class="btn btn-gold" id="startBtn">🎮 게임 시작 (1단계부터)</button>
+      <button class="btn btn-outline" id="directCardBtn">✍️ 카드 직접 쓰기 / 봉투 열기</button>
+    </section>
+
+    <!-- Stage 1: 벽돌깨기 -->
+    <section id="stage1Screen" class="screen">
+      <div class="hud">
+        <span>🧱 벽돌깨기</span>
+        <span id="s1Info">남은 벽돌: 21</span>
+        <span id="s1Lives">❤️❤️❤️❤️</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="breakoutCanvas" class="game-canvas" width="380" height="460"></canvas>
+      </div>
+      <div class="hint-pill">👆 화면을 터치·드래그하면 패들이 움직여요!</div>
+      <div class="btn-row">
+        <button class="btn btn-outline" data-home>← 메뉴</button>
+        <button class="btn btn-outline" id="skipStage1">다음 단계(테스트)</button>
+      </div>
+    </section>
+
+    <!-- Stage 2: 갤러그 -->
+    <section id="stage2Screen" class="screen">
+      <div class="hud">
+        <span>🚀 갤러그</span>
+        <span id="s2Info">점수: 0 / 4000</span>
+        <span id="s2Lives">❤️❤️❤️❤️</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="galagaCanvas" class="game-canvas" width="380" height="460"></canvas>
+      </div>
+      <div class="hint-pill">👆 터치·드래그로 이동하며 자동 발사돼요!</div>
+      <div class="btn-row">
+        <button class="btn btn-outline" data-home>← 메뉴</button>
+        <button class="btn btn-outline" id="skipStage2">다음 단계(테스트)</button>
+      </div>
+    </section>
+
+    <!-- Stage 3: 애니팡 -->
+    <section id="stage3Screen" class="screen">
+      <div class="hud">
+        <span>🎄 애니팡</span>
+        <span id="s3Score">0 / 3200</span>
+        <span id="s3Time">⏱️ 65s</span>
+      </div>
+      <div class="anipang-grid" id="anipangGrid"></div>
+      <div class="hint-pill">👆 두 타일을 탭하거나 상하좌우로 밀어보세요! (2×2 보너스 지원)</div>
+      <div class="btn-row">
+        <button class="btn btn-outline" data-home>← 메뉴</button>
+        <button class="btn btn-outline" id="skipStage3">카드 열기(테스트)</button>
+      </div>
+    </section>
+
+    <!-- 카드 화면 -->
+    <section id="cardScreen" class="screen">
+      <div class="envelope-stage">
+        <div class="envelope-box" id="envelopeBox" title="봉투를 눌러 열어보세요">
+          <div class="envelope-flap"></div>
+          <div class="envelope-seal">🎁</div>
+          <div class="envelope-hint">터치해서 봉투 열기</div>
+        </div>
+
+        <article class="letter-card" id="letterCard">
+          <div class="letter-to" id="displayTo">To. 소중한 당신에게</div>
+          <div class="letter-body" id="displayMsg">올 한 해도 정말 수고 많았어요.
+눈처럼 포근하고 따뜻한 크리스마스 보내시고,
+다가오는 새해에도 행복한 일만 가득하길 바랄게요! 🎄✨</div>
+          <div class="letter-from" id="displayFrom">From. 개토맘</div>
+        </article>
+
+        <div class="btn-row" style="width:100%;">
+          <button class="btn btn-outline" id="toggleEnvelopeBtn">📩 봉투 열기</button>
+          <button class="btn btn-outline" id="toggleEditBtn">✍️ 카드 쓰기/수정</button>
+        </div>
+
+        <div class="panel editor-box" id="editorBox">
+          <div>
+            <label for="inputTo">받는 사람</label>
+            <input id="inputTo" type="text" maxlength="40" placeholder="예: To. 소중한 친구에게" />
+          </div>
+          <div>
+            <label for="inputMsg">크리스마스 메시지</label>
+            <textarea id="inputMsg" maxlength="500" placeholder="따뜻한 인사말을 적어보세요"></textarea>
+          </div>
+          <div>
+            <label for="inputFrom">보내는 사람</label>
+            <input id="inputFrom" type="text" maxlength="40" placeholder="예: From. 개토맘" />
+          </div>
+          <button class="btn btn-gold" id="applyCardBtn">💌 카드에 적용하고 저장</button>
+        </div>
+
+        <div class="btn-row" style="width:100%;">
+          <button class="btn btn-gold" id="shareBtn">💬 카톡/공유하기</button>
+          <button class="btn btn-outline" id="copyBtn">📋 메시지 복사</button>
+        </div>
+
+        <button class="btn btn-outline" data-home>← 메인 화면으로</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      /* 1. 눈 배경 */
+      const snowCanvas = document.getElementById('snowCanvas');
+      const sctx = snowCanvas.getContext('2d');
+      let flakes = [];
+      function resizeSnow() {
+        snowCanvas.width = window.innerWidth;
+        snowCanvas.height = window.innerHeight;
+        flakes = Array.from({ length: 55 }, () => ({
+          x: Math.random() * snowCanvas.width,
+          y: Math.random() * snowCanvas.height,
+          r: Math.random() * 2.8 + 1,
+          s: Math.random() * 0.8 + 0.3,
+          a: Math.random() * 0.55 + 0.25
+        }));
+      }
+      window.addEventListener('resize', resizeSnow);
+      resizeSnow();
+      function drawSnow() {
+        sctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        for (const f of flakes) {
+          f.y += f.s;
+          f.x += Math.sin(f.y * 0.01) * 0.35;
+          if (f.y > snowCanvas.height + 5) { f.y = -5; f.x = Math.random() * snowCanvas.width; }
+          sctx.beginPath();
+          sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          sctx.fillStyle = `rgba(255, 250, 235, ${f.a})`;
+          sctx.fill();
+        }
+        requestAnimationFrame(drawSnow);
+      }
+      drawSnow();
+
+      /* 2. 차분한 오르골 캐롤 (Web Audio API) */
+      const tracks = [
+        {
+          name: '고요한 밤 거룩한 밤 (Silent Night)',
+          notes: [
+            [392, 0.55], [440, 0.25], [392, 0.45], [329.63, 0.9],
+            [392, 0.55], [440, 0.25], [392, 0.45], [329.63, 0.9],
+            [587.33, 0.7], [587.33, 0.4], [493.88, 0.95],
+            [523.25, 0.7], [523.25, 0.4], [392, 0.95]
+          ]
+        },
+        {
+          name: '저 들 밖에 한밤중에 (The First Noel)',
+          notes: [
+            [329.63, 0.35], [293.66, 0.35], [261.63, 0.55], [293.66, 0.35],
+            [329.63, 0.35], [349.23, 0.35], [392, 0.85],
+            [440, 0.35], [493.88, 0.35], [523.25, 0.55], [493.88, 0.35],
+            [440, 0.4], [392, 0.85]
+          ]
+        },
+        {
+          name: '오 베들레헴 작은 골 (O Little Town)',
+          notes: [
+            [349.23, 0.45], [349.23, 0.4], [329.63, 0.4], [349.23, 0.4],
+            [440, 0.5], [392, 0.5], [293.66, 0.75],
+            [329.63, 0.45], [349.23, 0.4], [392, 0.4], [349.23, 0.85]
+          ]
+        }
+      ];
+
+      let audioCtx = null;
+      let isPlaying = false;
+      let trackIdx = 0;
+      let noteIdx = 0;
+      let musicTimer = null;
+
+      const trackTitle = document.getElementById('trackTitle');
+      const musicToggleBtn = document.getElementById('musicToggleBtn');
+      const topMuteBtn = document.getElementById('topMuteBtn');
+
+      function ensureAudio() {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+      }
+
+      function playTone(freq, dur, vol = 0.045, type = 'sine') {
+        try {
+          if (!audioCtx || !freq) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur + 0.02);
+        } catch (e) {}
+      }
+
+      function stepMusic() {
+        if (!isPlaying) return;
+        const t = tracks[trackIdx];
+        const [freq, dur] = t.notes[noteIdx];
+        playTone(freq, dur * 1.15, 0.045, 'sine');
+        playTone(freq * 2, dur * 0.65, 0.015, 'triangle');
+        noteIdx = (noteIdx + 1) % t.notes.length;
+        musicTimer = setTimeout(stepMusic, dur * 1000);
+      }
+
+      function updateMusicUI() {
+        trackTitle.textContent = isPlaying
+          ? `🎵 ${tracks[trackIdx].name}`
+          : `🔇 일시정지 · ${tracks[trackIdx].name}`;
+        musicToggleBtn.textContent = isPlaying ? '일시정지' : '재생';
+        topMuteBtn.textContent = isPlaying ? '🔊' : '🔇';
+      }
+
+      function startMusic() {
+        ensureAudio();
+        if (isPlaying) return;
+        isPlaying = true;
+        updateMusicUI();
+        stepMusic();
+      }
+
+      function toggleMusic() {
+        ensureAudio();
+        if (isPlaying) {
+          isPlaying = false;
+          clearTimeout(musicTimer);
+        } else {
+          isPlaying = true;
+          stepMusic();
+        }
+        updateMusicUI();
+      }
+
+      function nextTrack() {
+        ensureAudio();
+        clearTimeout(musicTimer);
+        trackIdx = (trackIdx + 1) % tracks.length;
+        noteIdx = 0;
+        isPlaying = true;
+        updateMusicUI();
+        stepMusic();
+      }
+
+      musicToggleBtn.addEventListener('click', toggleMusic);
+      topMuteBtn.addEventListener('click', toggleMusic);
+      document.getElementById('musicNextBtn').addEventListener('click', nextTrack);
+      document.addEventListener('pointerdown', () => {
+        if (!audioCtx) startMusic();
+      }, { once: true });
+
+      /* 3. 화면/진행 상태 관리 */
+      const cleared = { s1: false, s2: false, s3: false };
+      const screens = {
+        home: document.getElementById('homeScreen'),
+        s1: document.getElementById('stage1Screen'),
+        s2: document.getElementById('stage2Screen'),
+        s3: document.getElementById('stage3Screen'),
+        card: document.getElementById('cardScreen')
+      };
+
+      function stopAllGames() {
+        s1Running = false;
+        s2Running = false;
+        clearInterval(s3Timer);
+      }
+
+      function showScreen(key) {
+        stopAllGames();
+        Object.values(screens).forEach(el => el.classList.remove('active'));
+        screens[key].classList.add('active');
+        updateProgress();
+        if (key === 's1') startStage1();
+        if (key === 's2') startStage2();
+        if (key === 's3') startStage3();
+      }
+
+      function updateProgress() {
+        const count = [cleared.s1, cleared.s2, cleared.s3].filter(Boolean).length;
+        document.getElementById('progressText').textContent = `${count} / 3 완료`;
+        document.getElementById('progressFill').style.width = `${(count / 3) * 100}%`;
+        document.getElementById('badge1').textContent = cleared.s1 ? '✅' : '▶';
+        document.getElementById('badge2').textContent = cleared.s2 ? '✅' : '▶';
+        document.getElementById('badge3').textContent = cleared.s3 ? '✅' : '▶';
+        document.getElementById('goStage1').classList.toggle('done', cleared.s1);
+        document.getElementById('goStage2').classList.toggle('done', cleared.s2);
+        document.getElementById('goStage3').classList.toggle('done', cleared.s3);
+      }
+
+      document.getElementById('startBtn').addEventListener('click', ()
