@@ -5,9 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>크리스마스 미션 카드</title>
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://kmforce71-art.github.io/card_geminai/" />
   <meta property="og:title" content="🎄 크리스마스 게임 카드가 도착했어요!" />
   <meta property="og:description" content="세 가지 게임을 통과하고 따뜻한 비밀편지를 열어 보세요!" />
-  <meta property="og:image" content="./thumbnail.png" />
+  <meta property="og:image" content="https://kmforce71-art.github.io/card_geminai/thumbnail.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://kmforce71-art.github.io/card_geminai/thumbnail.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
@@ -670,6 +676,7 @@
         <canvas id="breakoutCanvas" class="game-canvas" width="380" height="460"></canvas>
       </div>
       <div class="hint-pill">👆 화면을 터치·드래그하면 패들이 움직여요!</div>
+      <button class="btn btn-gold hidden" id="easyStage1">🌟 3판 실패! 쉬움 모드로 살짝 쉽게 하기</button>
       <div class="btn-row">
         <button class="btn btn-outline" data-home>← 메뉴</button>
         <button class="btn btn-outline" id="skipStage1">다음 단계(테스트)</button>
@@ -687,6 +694,7 @@
         <canvas id="galagaCanvas" class="game-canvas" width="380" height="460"></canvas>
       </div>
       <div class="hint-pill">👆 터치·드래그로 이동하며 자동 발사돼요!</div>
+      <button class="btn btn-gold hidden" id="easyStage2">🌟 3판 실패! 쉬움 모드로 살짝 쉽게 하기</button>
       <div class="btn-row">
         <button class="btn btn-outline" data-home>← 메뉴</button>
         <button class="btn btn-outline" id="skipStage2">다음 단계(테스트)</button>
@@ -702,6 +710,7 @@
       </div>
       <div class="anipang-grid" id="anipangGrid"></div>
       <div class="hint-pill">👆 두 타일을 탭하거나 상하좌우로 밀어보세요! (2×2 보너스 지원)</div>
+      <button class="btn btn-gold hidden" id="easyStage3">🌟 3판 실패! 쉬움 모드로 살짝 쉽게 하기</button>
       <div class="btn-row">
         <button class="btn btn-outline" data-home>← 메뉴</button>
         <button class="btn btn-outline" id="skipStage3">카드 열기(테스트)</button>
@@ -932,7 +941,62 @@
 
       /* 3. 화면/진행 상태 관리 */
       const cleared = { s1: false, s2: false, s3: false };
+      const fails = { s1: 0, s2: 0, s3: 0 };
+      const easyMode = { s1: false, s2: false, s3: false };
+      const easyBtns = {
+        s1: document.getElementById('easyStage1'),
+        s2: document.getElementById('easyStage2'),
+        s3: document.getElementById('easyStage3')
+      };
       let isGiftMode = false;
+
+      function updateEasyBtnUI(key) {
+        const btn = easyBtns[key];
+        if (!btn) return;
+        if (easyMode[key]) {
+          btn.classList.remove('hidden', 'btn-gold');
+          btn.classList.add('btn-outline');
+          btn.textContent = '✨ 쉬움 모드 적용 중 (클리어할 때까지 유지)';
+          btn.disabled = true;
+        } else if (fails[key] >= 3) {
+          btn.classList.remove('hidden', 'btn-outline');
+          btn.classList.add('btn-gold');
+          btn.textContent = '🌟 3판 실패! 쉬움 모드로 살짝 쉽게 하기';
+          btn.disabled = false;
+        } else {
+          btn.classList.add('hidden');
+          btn.disabled = false;
+        }
+      }
+
+      function recordStageFail(key) {
+        fails[key]++;
+        updateEasyBtnUI(key);
+        if (fails[key] === 3 && !easyMode[key]) {
+          showToast('🌟 3번 실패했어요! 아래 [쉬움 모드] 버튼으로 살짝 쉽게 도전할 수 있어요.');
+          return true;
+        }
+        return false;
+      }
+
+      easyBtns.s1.addEventListener('click', () => {
+        easyMode.s1 = true;
+        updateEasyBtnUI('s1');
+        showToast('✨ 1단계 쉬움 모드 ON! (벽돌 14개 · 넓은 패들 · ❤️6)');
+        startStage1();
+      });
+      easyBtns.s2.addEventListener('click', () => {
+        easyMode.s2 = true;
+        updateEasyBtnUI('s2');
+        showToast('✨ 2단계 쉬움 모드 ON! (3웨이브 · 빠른 연사 · ❤️6)');
+        startStage2();
+      });
+      easyBtns.s3.addEventListener('click', () => {
+        easyMode.s3 = true;
+        updateEasyBtnUI('s3');
+        showToast('✨ 3단계 쉬움 모드 ON! (85초 · 목표 2,200점 · 4종 블록)');
+        startStage3();
+      });
       const screens = {
         home: document.getElementById('homeScreen'),
         s1: document.getElementById('stage1Screen'),
@@ -1069,12 +1133,14 @@
       let bParticles = [];
 
       function initStage1() {
-        bLives = 4;
-        bPaddle = { x: (bCanvas.width - 104) / 2, y: 424, w: 104, h: 14 };
+        const easy = easyMode.s1;
+        bLives = easy ? 6 : 4;
+        const paddleW = easy ? 138 : 104;
+        bPaddle = { x: (bCanvas.width - paddleW) / 2, y: 424, w: paddleW, h: 14 };
         resetBall();
         bParticles = [];
         bBricks = [];
-        const rows = 3;
+        const rows = easy ? 2 : 3;
         const cols = 7;
         const pad = 7;
         const offsetX = 16;
@@ -1095,12 +1161,20 @@
             });
           }
         }
+        updateEasyBtnUI('s1');
         updateStage1HUD();
       }
 
       function resetBall() {
+        const easy = easyMode.s1;
         const dir = Math.random() < 0.5 ? -1 : 1;
-        bBall = { x: bPaddle.x + bPaddle.w / 2, y: bPaddle.y - 12, vx: 2.8 * dir, vy: -3.7, r: 8 };
+        bBall = {
+          x: bPaddle.x + bPaddle.w / 2,
+          y: bPaddle.y - 12,
+          vx: (easy ? 2.3 : 2.8) * dir,
+          vy: easy ? -3.0 : -3.7,
+          r: 8
+        };
       }
 
       function updateStage1HUD() {
@@ -1152,8 +1226,8 @@
           bBall.x <= bPaddle.x + bPaddle.w + 4
         ) {
           const hit = (bBall.x - (bPaddle.x + bPaddle.w / 2)) / (bPaddle.w / 2);
-          bBall.vx = hit * 4.4;
-          bBall.vy = -Math.max(3.6, Math.abs(bBall.vy));
+          bBall.vx = hit * (easyMode.s1 ? 3.8 : 4.4);
+          bBall.vy = -Math.max(easyMode.s1 ? 3.0 : 3.6, Math.abs(bBall.vy));
           bBall.y = bPaddle.y - bBall.r - 1;
           playTone(440, 0.08, 0.035, 'sine');
         }
@@ -1195,7 +1269,8 @@
           updateStage1HUD();
           playTone(196, 0.2, 0.05, 'sawtooth');
           if (bLives <= 0) {
-            showToast('아쉬워요! 벽돌깨기를 다시 시작합니다.');
+            const unlockedEasy = recordStageFail('s1');
+            if (!unlockedEasy) showToast(`아쉬워요! 벽돌깨기를 다시 시작합니다. (${fails.s1}회 실패)`);
             initStage1();
           } else {
             resetBall();
@@ -1299,19 +1374,23 @@
       }
 
       function initStage2() {
+        const easy = easyMode.s2;
         gPlayer = { x: gCanvas.width / 2, y: 418, r: 18, invuln: 0 };
         gBullets = [];
         gEnemyBullets = [];
         gWave = 1;
         gScore = 0;
-        gLives = 4;
+        gLives = easy ? 6 : 4;
         gTick = 0;
         spawnWave(gWave);
+        updateEasyBtnUI('s2');
         updateStage2HUD();
       }
 
       function updateStage2HUD() {
-        s2Info.textContent = `점수: ${gScore} / 4000 (W${gWave}/4)`;
+        const maxWave = easyMode.s2 ? 3 : 4;
+        const targetPts = maxWave * 1000;
+        s2Info.textContent = `점수: ${gScore} / ${targetPts} (W${gWave}/${maxWave})`;
         s2LivesEl.textContent = '❤️'.repeat(Math.max(0, gLives)) || '💔';
       }
 
@@ -1345,7 +1424,7 @@
         if (gPlayer.invuln > 0) gPlayer.invuln--;
 
         // 자동 발사
-        if (gTick % 14 === 0) {
+        if (gTick % (easyMode.s2 ? 10 : 14) === 0) {
           gBullets.push({ x: gPlayer.x, y: gPlayer.y - 20, vy: -7.5 });
         }
 
@@ -1357,7 +1436,7 @@
 
         // 적 편대 이동
         let hitEdge = false;
-        const speed = 1.15 + gWave * 0.22;
+        const speed = (easyMode.s2 ? 0.9 : 1.15) + gWave * (easyMode.s2 ? 0.16 : 0.22);
         for (const e of gEnemies) {
           if (!e.alive) continue;
           e.x += gDir * speed;
@@ -1366,15 +1445,16 @@
         if (hitEdge) {
           gDir *= -1;
           for (const e of gEnemies) {
-            if (e.alive) e.y += 12;
+            if (e.alive) e.y += easyMode.s2 ? 9 : 12;
           }
         }
 
         // 적 탄환 발사
         const aliveEnemies = gEnemies.filter(e => e.alive);
-        if (aliveEnemies.length > 0 && gTick % Math.max(26, 46 - gWave * 5) === 0) {
+        const enemyFireEvery = easyMode.s2 ? Math.max(42, 64 - gWave * 5) : Math.max(26, 46 - gWave * 5);
+        if (aliveEnemies.length > 0 && gTick % enemyFireEvery === 0) {
           const shooter = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
-          gEnemyBullets.push({ x: shooter.x, y: shooter.y + 14, vy: 3.1 + gWave * 0.35 });
+          gEnemyBullets.push({ x: shooter.x, y: shooter.y + 14, vy: (easyMode.s2 ? 2.4 : 3.1) + gWave * 0.3 });
         }
 
         for (let i = gEnemyBullets.length - 1; i >= 0; i--) {
@@ -1391,7 +1471,8 @@
             playTone(180, 0.2, 0.05, 'sawtooth');
             updateStage2HUD();
             if (gLives <= 0) {
-              showToast('아쉬워요! 갤러그를 다시 시작합니다.');
+              const unlockedEasy = recordStageFail('s2');
+              if (!unlockedEasy) showToast(`아쉬워요! 갤러그를 다시 시작합니다. (${fails.s2}회 실패)`);
               initStage2();
               break;
             }
@@ -1420,7 +1501,8 @@
           playTone(180, 0.2, 0.05, 'sawtooth');
           updateStage2HUD();
           if (gLives <= 0) {
-            showToast('적 편대가 돌파했어요! 다시 도전해 보세요.');
+            const unlockedEasy = recordStageFail('s2');
+            if (!unlockedEasy) showToast(`적 편대가 돌파했어요! 다시 도전해 보세요. (${fails.s2}회 실패)`);
             initStage2();
           } else {
             spawnWave(gWave);
@@ -1428,13 +1510,14 @@
         }
 
         // 웨이브 및 스테이지 클리어
+        const maxWave = easyMode.s2 ? 3 : 4;
         if (gEnemies.every(e => !e.alive)) {
-          if (gWave < 4) {
+          if (gWave < maxWave) {
             gWave++;
             gEnemyBullets = [];
             spawnWave(gWave);
             updateStage2HUD();
-            showToast(`🚀 웨이브 ${gWave} / 4 시작!`);
+            showToast(`🚀 웨이브 ${gWave} / ${maxWave} 시작!`);
           } else {
             s2Running = false;
             cleared.s2 = true;
@@ -1509,8 +1592,13 @@
       let dragStartCell = null;
       let dragStartPos = null;
 
+      function getS3Target() {
+        return easyMode.s3 ? 2200 : TARGET_SCORE;
+      }
+
       function randIcon() {
-        return ICONS[Math.floor(Math.random() * ICONS.length)];
+        const pool = easyMode.s3 ? ICONS.slice(0, 4) : ICONS;
+        return pool[Math.floor(Math.random() * pool.length)];
       }
 
       function findMatches(grid) {
@@ -1630,7 +1718,7 @@
       }
 
       function updateStage3HUD() {
-        s3ScoreEl.textContent = `${s3Score} / ${TARGET_SCORE}`;
+        s3ScoreEl.textContent = `${s3Score} / ${getS3Target()}`;
         s3TimeEl.textContent = `⏱️ ${s3Left}s`;
       }
 
@@ -1646,7 +1734,8 @@
           return;
         }
 
-        const gained = matched.size * 80 * combo + squareBonus * 220;
+        const baseGain = matched.size * 80 * combo + squareBonus * 220;
+        const gained = easyMode.s3 ? Math.round(baseGain * 1.25) : baseGain;
         s3Score += gained;
         updateStage3HUD();
         playTone(480 + combo * 90, 0.1, 0.045, 'triangle');
@@ -1677,7 +1766,7 @@
 
         renderBoard();
 
-        if (s3Score >= TARGET_SCORE) {
+        if (s3Score >= getS3Target()) {
           s3Active = false;
           s3Busy = false;
           clearInterval(s3Timer);
@@ -1772,12 +1861,13 @@
       function startStage3() {
         clearInterval(s3Timer);
         s3Score = 0;
-        s3Left = 65;
+        s3Left = easyMode.s3 ? 85 : 65;
         selectedCell = null;
         s3Busy = false;
         s3Active = true;
         initBoard();
         renderBoard();
+        updateEasyBtnUI('s3');
         updateStage3HUD();
 
         s3Timer = setInterval(() => {
@@ -1787,7 +1877,8 @@
           if (s3Left <= 0) {
             clearInterval(s3Timer);
             s3Active = false;
-            showToast('시간 종료! 애니팡을 다시 시작합니다.');
+            const unlockedEasy = recordStageFail('s3');
+            if (!unlockedEasy) showToast(`시간 종료! 애니팡을 다시 시작합니다. (${fails.s3}회 실패)`);
             setTimeout(() => {
               if (screens.s3.classList.contains('active')) startStage3();
             }, 900);
