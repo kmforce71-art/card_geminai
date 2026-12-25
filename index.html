@@ -294,6 +294,44 @@
       border: 1px solid var(--card-border);
     }
 
+    .btn-kakao {
+      background: #fee500;
+      color: #191919;
+      box-shadow: 0 6px 18px rgba(254, 229, 0, 0.28);
+    }
+
+    .btn.locked {
+      opacity: 0.72;
+      border-style: dashed;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .share-link-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .share-link-box.visible {
+      display: flex;
+    }
+
+    .share-link-box input {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-sub);
+      padding: 9px 11px;
+      font-size: 12px;
+      font-family: inherit;
+      user-select: all;
+    }
+
     .btn-row {
       display: flex;
       gap: 8px;
@@ -565,7 +603,7 @@
 
     <header class="hero">
       <h1>Merry Christmas<br>&amp; Happy New Year</h1>
-      <p>3가지 미니게임을 클리어하고 숨겨진 크리스마스 비밀 편지를 열어보세요!</p>
+      <p id="heroSub">3가지 미니게임을 클리어하고 숨겨진 크리스마스 비밀 편지를 열어보세요!</p>
     </header>
 
     <div class="music-bar">
@@ -618,7 +656,7 @@
       </div>
 
       <button class="btn btn-gold" id="startBtn">🎮 게임 시작 (1단계부터)</button>
-      <button class="btn btn-outline" id="directCardBtn">✍️ 카드 직접 쓰기 / 봉투 열기</button>
+      <button class="btn btn-outline" id="directCardBtn">✍️ 카드 쓰기 / 카톡으로 보내기</button>
     </section>
 
     <!-- Stage 1: 벽돌깨기 -->
@@ -687,6 +725,8 @@
           <div class="letter-from" id="displayFrom">From. 개토맘</div>
         </article>
 
+        <div class="hint-pill" id="lockNotice">🔒 카톡으로 보낸 링크는 상대방이 3가지 게임을 모두 풀어야 편지가 열려요!</div>
+
         <div class="btn-row" style="width:100%;">
           <button class="btn btn-outline" id="toggleEnvelopeBtn">📩 봉투 열기</button>
           <button class="btn btn-outline" id="toggleEditBtn">✍️ 카드 쓰기/수정</button>
@@ -708,10 +748,18 @@
           <button class="btn btn-gold" id="applyCardBtn">💌 카드에 적용하고 저장</button>
         </div>
 
+        <div class="panel share-link-box" id="shareLinkBox">
+          <div style="font-size:12.5px;font-weight:700;color:var(--gold);">🔗 상대방에게 보낼 잠금 카드 링크</div>
+          <input id="shareLinkInput" type="text" readonly />
+          <div style="font-size:11.5px;color:var(--text-sub);">카톡 대화방에 붙여넣기 하면 상대방은 3단계 게임을 모두 클리어한 뒤 편지를 읽을 수 있어요.</div>
+        </div>
+
         <div class="btn-row" style="width:100%;">
-          <button class="btn btn-gold" id="shareBtn">💬 카톡/공유하기</button>
+          <button class="btn btn-kakao" id="shareBtn">💬 카톡으로 보내기</button>
           <button class="btn btn-outline" id="copyBtn">📋 메시지 복사</button>
         </div>
+
+        <button class="btn btn-gold hidden" id="makeReplyBtn">🎁 나도 카드 만들어 보내기</button>
 
         <button class="btn btn-outline" data-home>← 메인 화면으로</button>
       </div>
@@ -884,6 +932,7 @@
 
       /* 3. 화면/진행 상태 관리 */
       const cleared = { s1: false, s2: false, s3: false };
+      let isGiftMode = false;
       const screens = {
         home: document.getElementById('homeScreen'),
         s1: document.getElementById('stage1Screen'),
@@ -891,6 +940,14 @@
         s3: document.getElementById('stage3Screen'),
         card: document.getElementById('cardScreen')
       };
+
+      function isAllCleared() {
+        return cleared.s1 && cleared.s2 && cleared.s3;
+      }
+
+      function canOpenCard() {
+        return !isGiftMode || isAllCleared();
+      }
 
       function stopAllGames() {
         s1Running = false;
@@ -902,6 +959,11 @@
       }
 
       function showScreen(key) {
+        if (key === 'card' && !canOpenCard()) {
+          const doneCount = [cleared.s1, cleared.s2, cleared.s3].filter(Boolean).length;
+          showToast(`🔒 3가지 게임을 모두 풀어야 편지를 볼 수 있어요! (${doneCount}/3 완료)`);
+          return;
+        }
         stopAllGames();
         Object.values(screens).forEach(el => el.classList.remove('active'));
         screens[key].classList.add('active');
@@ -921,6 +983,30 @@
         document.getElementById('goStage1').classList.toggle('done', cleared.s1);
         document.getElementById('goStage2').classList.toggle('done', cleared.s2);
         document.getElementById('goStage3').classList.toggle('done', cleared.s3);
+
+        const topCardBtn = document.getElementById('topCardBtn');
+        const directCardBtn = document.getElementById('directCardBtn');
+        if (isGiftMode) {
+          if (isAllCleared()) {
+            topCardBtn.textContent = '✉️';
+            topCardBtn.title = '비밀 편지 열기';
+            directCardBtn.textContent = '💌 미션 완료! 비밀 편지 열기';
+            directCardBtn.classList.remove('locked', 'btn-outline');
+            directCardBtn.classList.add('btn-gold');
+          } else {
+            topCardBtn.textContent = '🔒';
+            topCardBtn.title = '3가지 게임 클리어 후 열기 가능';
+            directCardBtn.textContent = `🔒 비밀 편지 (${count} / 3 클리어 시 잠금 해제)`;
+            directCardBtn.classList.add('locked', 'btn-outline');
+            directCardBtn.classList.remove('btn-gold');
+          }
+        } else {
+          topCardBtn.textContent = '✉️';
+          topCardBtn.title = '카드 쓰기 / 카톡 보내기';
+          directCardBtn.textContent = '✍️ 카드 쓰기 / 카톡으로 보내기';
+          directCardBtn.classList.remove('locked', 'btn-gold');
+          directCardBtn.classList.add('btn-outline');
+        }
       }
 
       let s1Running = false;
@@ -934,7 +1020,15 @@
       document.getElementById('goStage1').addEventListener('click', () => showScreen('s1'));
       document.getElementById('goStage2').addEventListener('click', () => showScreen('s2'));
       document.getElementById('goStage3').addEventListener('click', () => showScreen('s3'));
-      document.getElementById('directCardBtn').addEventListener('click', () => showScreen('card'));
+      document.getElementById('directCardBtn').addEventListener('click', () => {
+        showScreen('card');
+        if (!isGiftMode) {
+          inputTo.value = displayTo.textContent;
+          inputMsg.value = displayMsg.textContent;
+          inputFrom.value = displayFrom.textContent;
+          editorBox.classList.add('visible');
+        }
+      });
       document.getElementById('topCardBtn').addEventListener('click', () => showScreen('card'));
 
       document.querySelectorAll('[data-home]').forEach(btn => {
@@ -1470,18 +1564,48 @@
         return { matched, squareBonus };
       }
 
-      function initBoard() {
-        board = Array.from({ length: GRID_SIZE }, () =>
-          Array.from({ length: GRID_SIZE }, () => randIcon())
-        );
-        let guard = 0;
-        while (findMatches(board).matched.size > 0 && guard < 40) {
-          for (const key of findMatches(board).matched) {
-            const [r, c] = key.split(',').map(Number);
-            board[r][c] = randIcon();
+      function hasValidMoves(grid) {
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (c + 1 < GRID_SIZE) {
+              const tmp = grid[r][c];
+              grid[r][c] = grid[r][c + 1];
+              grid[r][c + 1] = tmp;
+              const ok = findMatches(grid).matched.size > 0;
+              grid[r][c + 1] = grid[r][c];
+              grid[r][c] = tmp;
+              if (ok) return true;
+            }
+            if (r + 1 < GRID_SIZE) {
+              const tmp = grid[r][c];
+              grid[r][c] = grid[r + 1][c];
+              grid[r + 1][c] = tmp;
+              const ok = findMatches(grid).matched.size > 0;
+              grid[r + 1][c] = grid[r][c];
+              grid[r][c] = tmp;
+              if (ok) return true;
+            }
           }
-          guard++;
         }
+        return false;
+      }
+
+      function initBoard() {
+        let tries = 0;
+        do {
+          board = Array.from({ length: GRID_SIZE }, () =>
+            Array.from({ length: GRID_SIZE }, () => randIcon())
+          );
+          let guard = 0;
+          while (findMatches(board).matched.size > 0 && guard < 40) {
+            for (const key of findMatches(board).matched) {
+              const [r, c] = key.split(',').map(Number);
+              board[r][c] = randIcon();
+            }
+            guard++;
+          }
+          tries++;
+        } while (!hasValidMoves(board) && tries < 20);
       }
 
       function renderBoard(popSet = null) {
@@ -1513,6 +1637,10 @@
       async function resolveMatches(combo = 1) {
         const { matched, squareBonus } = findMatches(board);
         if (matched.size === 0) {
+          if (!hasValidMoves(board)) {
+            initBoard();
+            showToast('🔄 움직일 수 있는 블록이 없어 보드를 섞었어요!');
+          }
           s3Busy = false;
           renderBoard();
           return;
@@ -1556,10 +1684,17 @@
           cleared.s3 = true;
           updateProgress();
           playTone(1046.5, 0.3, 0.07, 'triangle');
-          showToast('🎉 3단계 애니팡 클리어! 비밀 편지가 열립니다!');
-          setTimeout(() => {
-            if (screens.s3.classList.contains('active')) showScreen('card');
-          }, 900);
+          if (canOpenCard()) {
+            showToast('🎉 모든 미션 클리어! 비밀 편지가 열립니다!');
+            setTimeout(() => {
+              if (screens.s3.classList.contains('active')) showScreen('card');
+            }, 900);
+          } else {
+            showToast('🎉 3단계 클리어! 남은 단계도 완료하면 편지가 열려요.');
+            setTimeout(() => {
+              if (screens.s3.classList.contains('active')) showScreen('home');
+            }, 900);
+          }
           return;
         }
 
@@ -1660,12 +1795,18 @@
         }, 1000);
       }
 
-      /* 7. 카드 봉투, 편집, 저장 및 공유 */
+      /* 7. 카드 봉투, 편집, 저장 및 카톡 공유 */
       const envelopeBox = document.getElementById('envelopeBox');
       const letterCard = document.getElementById('letterCard');
       const toggleEnvelopeBtn = document.getElementById('toggleEnvelopeBtn');
       const toggleEditBtn = document.getElementById('toggleEditBtn');
       const editorBox = document.getElementById('editorBox');
+      const lockNotice = document.getElementById('lockNotice');
+      const shareLinkBox = document.getElementById('shareLinkBox');
+      const shareLinkInput = document.getElementById('shareLinkInput');
+      const shareBtn = document.getElementById('shareBtn');
+      const makeReplyBtn = document.getElementById('makeReplyBtn');
+      const heroSub = document.getElementById('heroSub');
       const displayTo = document.getElementById('displayTo');
       const displayMsg = document.getElementById('displayMsg');
       const displayFrom = document.getElementById('displayFrom');
@@ -1676,6 +1817,22 @@
 
       let isEnvelopeOpen = false;
 
+      function encodeCardPayload(obj) {
+        const json = JSON.stringify(obj);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeCardPayload(str) {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+        const bin = atob(b64 + pad);
+        const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
       function setEnvelopeOpen(open) {
         isEnvelopeOpen = open;
         envelopeBox.classList.toggle('open', open);
@@ -1683,17 +1840,50 @@
         toggleEnvelopeBtn.textContent = open ? '📪 봉투 닫기' : '📩 봉투 열기';
       }
 
+      function applyModeUI() {
+        const skipBtns = [
+          document.getElementById('skipStage1'),
+          document.getElementById('skipStage2'),
+          document.getElementById('skipStage3')
+        ];
+
+        if (isGiftMode) {
+          skipBtns.forEach(btn => btn.classList.add('hidden'));
+          toggleEditBtn.classList.add('hidden');
+          editorBox.classList.remove('visible');
+          lockNotice.classList.add('hidden');
+          shareBtn.classList.add('hidden');
+          shareLinkBox.classList.remove('visible');
+          makeReplyBtn.classList.remove('hidden');
+          heroSub.textContent = `${displayTo.textContent} 도착한 비밀 카드! 3가지 미니게임을 모두 클리어해야 편지를 읽을 수 있어요 🔒`;
+        } else {
+          skipBtns.forEach(btn => btn.classList.remove('hidden'));
+          toggleEditBtn.classList.remove('hidden');
+          lockNotice.classList.remove('hidden');
+          shareBtn.classList.remove('hidden');
+          makeReplyBtn.classList.add('hidden');
+          heroSub.textContent = '카드를 작성해 카톡으로 보내보세요! 상대방은 3가지 게임을 모두 풀어야 편지를 읽을 수 있어요.';
+        }
+      }
+
       function loadCardData() {
         const params = new URLSearchParams(window.location.search);
         let data = null;
 
-        if (params.has('to') || params.has('msg') || params.has('from')) {
+        if (params.has('card')) {
+          try {
+            data = decodeCardPayload(params.get('card'));
+            isGiftMode = true;
+          } catch (e) {}
+        } else if (params.has('to') || params.has('msg') || params.has('from')) {
           data = {
             to: params.get('to') || displayTo.textContent,
             msg: params.get('msg') || displayMsg.textContent,
             from: params.get('from') || displayFrom.textContent
           };
+          isGiftMode = true;
         } else {
+          isGiftMode = false;
           try {
             const saved = localStorage.getItem(STORAGE_KEY);
             if (saved) data = JSON.parse(saved);
@@ -1705,14 +1895,34 @@
           if (data.msg) displayMsg.textContent = data.msg;
           if (data.from) displayFrom.textContent = data.from;
         }
+
+        applyModeUI();
       }
 
       function buildShareUrl() {
-        const url = new URL(window.location.href);
-        url.searchParams.set('to', displayTo.textContent);
-        url.searchParams.set('msg', displayMsg.textContent);
-        url.searchParams.set('from', displayFrom.textContent);
+        const url = new URL(window.location.origin + window.location.pathname);
+        const payload = encodeCardPayload({
+          to: displayTo.textContent,
+          msg: displayMsg.textContent,
+          from: displayFrom.textContent
+        });
+        url.searchParams.set('card', payload);
         return url.toString();
+      }
+
+      function saveEditorIfOpen() {
+        if (!editorBox.classList.contains('visible')) return;
+        const toVal = inputTo.value.trim() || 'To. 소중한 당신에게';
+        const msgVal = inputMsg.value.trim() || '따뜻하고 행복한 크리스마스 보내세요! 🎄✨';
+        const fromVal = inputFrom.value.trim() || 'From. 개토맘';
+
+        displayTo.textContent = toVal;
+        displayMsg.textContent = msgVal;
+        displayFrom.textContent = fromVal;
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ to: toVal, msg: msgVal, from: fromVal }));
+        } catch (e) {}
       }
 
       async function copyText(text) {
@@ -1755,26 +1965,21 @@
       });
 
       document.getElementById('applyCardBtn').addEventListener('click', () => {
-        const toVal = inputTo.value.trim() || 'To. 소중한 당신에게';
-        const msgVal = inputMsg.value.trim() || '따뜻하고 행복한 크리스마스 보내세요! 🎄✨';
-        const fromVal = inputFrom.value.trim() || 'From. 개토맘';
-
-        displayTo.textContent = toVal;
-        displayMsg.textContent = msgVal;
-        displayFrom.textContent = fromVal;
-
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ to: toVal, msg: msgVal, from: fromVal }));
-        } catch (e) {}
-
+        saveEditorIfOpen();
         editorBox.classList.remove('visible');
         setEnvelopeOpen(true);
-        showToast('💌 카드 내용이 저장되었어요!');
+        shareLinkInput.value = buildShareUrl();
+        shareLinkBox.classList.add('visible');
+        showToast('💌 저장 완료! 이제 "카톡으로 보내기"를 눌러 전송하세요.');
       });
 
-      document.getElementById('shareBtn').addEventListener('click', async () => {
+      shareBtn.addEventListener('click', async () => {
+        saveEditorIfOpen();
         const shareUrl = buildShareUrl();
-        const shareText = `🎄 크리스마스 게임 카드가 도착했어요!\n${displayTo.textContent}\n세 가지 게임을 통과하고 비밀편지를 열어보세요!`;
+        shareLinkInput.value = shareUrl;
+        shareLinkBox.classList.add('visible');
+
+        const shareText = `🎄 크리스마스 미션 카드가 도착했어요!\n${displayTo.textContent}\n3가지 미니게임을 모두 풀면 숨겨진 비밀 편지가 열립니다 🔒✨`;
         if (navigator.share) {
           try {
             await navigator.share({
@@ -1783,10 +1988,22 @@
               url: shareUrl
             });
             return;
-          } catch (e) {}
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
         }
         const ok = await copyText(`${shareText}\n${shareUrl}`);
-        showToast(ok ? '🔗 공유 링크가 복사되었어요! 카톡에 붙여넣기 하세요.' : '공유 링크 복사에 실패했어요.');
+        showToast(ok ? '💬 카톡 공유 메시지와 링크가 복사됐어요! 카톡에 붙여넣기 하세요.' : '공유 링크 복사에 실패했어요.');
+      });
+
+      shareLinkInput.addEventListener('click', async () => {
+        shareLinkInput.select();
+        const ok = await copyText(shareLinkInput.value);
+        if (ok) showToast('🔗 잠금 카드 링크가 복사되었어요!');
+      });
+
+      makeReplyBtn.addEventListener('click', () => {
+        window.location.href = window.location.origin + window.location.pathname;
       });
 
       document.getElementById('copyBtn').addEventListener('click', async () => {
